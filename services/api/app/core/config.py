@@ -1,0 +1,32 @@
+from functools import lru_cache
+from pathlib import Path
+from pydantic import field_validator
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    app_name: str = "AI Regression Testing Copilot"
+    database_url: str
+    redis_url: str = "redis://redis:6379/0"
+    jwt_secret: str
+    jwt_algorithm: str = "HS256"
+    access_token_minutes: int = 1440
+    worker_queue: str = "test-runs"
+    cors_origins: list[str] = ["http://localhost:3000"]
+    artifact_dir: Path = Path("/app/artifacts")
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def parse_cors(cls, v: object) -> list[str]:
+        if isinstance(v, str):
+            return [o.strip() for o in v.split(",") if o.strip()]
+        return v  # type: ignore[return-value]
+
+    class Config:
+        env_file = ".env"
+        extra = "ignore"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

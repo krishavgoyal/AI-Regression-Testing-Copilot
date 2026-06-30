@@ -1,0 +1,31 @@
+# Secrets — never commit these
+.env
+services/api/.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+
+# Node / Next.js
+node_modules/
+apps/web/.next/
+apps/web/out/
+apps/web/.env.local
+apps/web/.env.production
+
+# Artifacts (generated screenshots, PDFs, JSONs — too large for git)
+artifacts/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
