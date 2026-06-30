@@ -1,56 +1,61 @@
 # AI Regression Testing Copilot
 
-Production-oriented SaaS platform for autonomous website regression testing. Users provide a website URL plus optional credentials, exclusions, and priority pages. The platform crawls the site, plans tests with an LLM, executes browser and API checks with Playwright, and produces JSON, Excel, and PDF reports.
+A tool I built to automate the boring parts of QA. You give it a website URL, it crawls every page, runs tests using Playwright, and hands you back a professional PDF report — no manual test scripts needed.
 
-## Architecture
+The idea came from watching QA cycles slow down releases. Instead of writing test cases by hand, I wanted something that could figure out what to test on its own using an LLM, execute those tests in a real browser, and produce something a non-technical stakeholder could actually read.
 
-- `apps/web`: Next.js App Router dashboard written in TypeScript and Tailwind CSS.
-- `services/api`: FastAPI service for authentication, test run management, persistence, reporting metadata, and Jira dispatch.
-- `services/worker`: Python worker containing the autonomous crawler, test planner, Playwright executor, AI bug analysis, and report generation.
-- `infra/postgres`: SQL bootstrap schema.
-- `.github/workflows`: CI pipeline for linting, tests, and container builds.
+## What it does
 
-## Quick Start
+- Crawls your website and builds a site map automatically
+- Logs in with credentials you provide (for authenticated pages)
+- Plans and runs functional tests on forms, navigation, buttons, and dynamic content
+- Captures full-page screenshots of every page it visits
+- Uses AI to analyze what it finds and write up bug reports with severity ratings and fix suggestions
+- Generates a PDF report ready to share with your team or client
 
-1. Copy `.env.example` to `.env`.
-2. Set `OPENAI_API_KEY`, optional `GEMINI_API_KEY`, and optional Jira credentials.
-3. Run `docker compose up --build`.
-4. Open `http://localhost:3000`.
-5. Submit `https://zernyxhub.com` or any target website.
+## Tech stack
 
-If you run the services manually instead of Docker, start PostgreSQL first and set:
+- **Frontend:** Next.js 16 (App Router), TypeScript, Tailwind CSS
+- **API:** FastAPI + PostgreSQL + Redis
+- **Testing engine:** Playwright + Python, LLM-powered test planner (OpenAI / Gemini)
+- **Reports:** ReportLab PDF generation
+- **Infrastructure:** Docker Compose (fully containerized)
 
-```powershell
-$env:DATABASE_URL="postgresql+asyncpg://copilot:copilot@127.0.0.1:5432/copilot"
-$env:SYNC_DATABASE_URL="postgresql://copilot:copilot@127.0.0.1:5432/copilot"
-$env:JWT_SECRET="dev-secret"
-$env:NEXT_PUBLIC_API_URL="http://127.0.0.1:8000"
+## Project structure
+
+```
+apps/web/          → Next.js dashboard
+services/api/      → FastAPI REST API + auth
+services/worker/   → Crawler, test executor, report generator
+infra/postgres/    → DB schema
 ```
 
-Then run the API on port `8000` before clicking Sign In.
+## Running locally
 
-Generated reports and screenshots are written to:
+1. Copy the example env file and fill in your keys:
+   ```bash
+   cp .env.example .env
+   ```
+2. Set at minimum: `OPENAI_API_KEY` (or `GEMINI_API_KEY`)
+3. Start everything:
+   ```bash
+   docker compose up --build
+   ```
+4. Open `http://localhost:3000`, create an account, and submit any website URL.
 
-```text
-artifacts/<test-run-id>/reports/regression-report.pdf
-artifacts/<test-run-id>/reports/regression-report.xlsx
-artifacts/<test-run-id>/reports/regression-report.json
-artifacts/<test-run-id>/screenshots/
-```
+Reports and screenshots are saved to `artifacts/<run-id>/`.
 
-## Generic Website Support
+## Environment variables
 
-No domain-specific logic is hardcoded. ZernyxHub is only a demonstration target. Credentials, authentication URL, excluded paths, and priority pages are supplied per test run and stored as encrypted run configuration in production deployments.
+| Variable | Required | Description |
+|---|---|---|
+| `DATABASE_URL` | Yes | PostgreSQL connection string (`postgresql+asyncpg://...`) |
+| `SYNC_DATABASE_URL` | Yes | Same DB, sync driver (`postgresql+psycopg://...`) |
+| `REDIS_URL` | Yes | Redis connection string |
+| `JWT_SECRET` | Yes | Random secret for signing tokens |
+| `OPENAI_API_KEY` | Yes* | Powers the test planner and bug analyzer |
+| `GEMINI_API_KEY` | No | Alternative to OpenAI |
+| `CORS_ORIGINS` | No | Comma-separated list of allowed frontend origins (default: `http://localhost:3000`) |
+| `NEXT_PUBLIC_API_URL` | Build arg | URL the browser uses to reach the API (default: `http://localhost:8000`) |
 
-## Core Capabilities
-
-- Autonomous crawl and site map generation
-- Guest and authenticated exploration
-- Dynamic form, link, button, image, table, menu, dashboard, search, and filter discovery
-- Functional testing for navigation, redirects, forms, and broken components
-- Console and network monitoring
-- API health collection from browser network traffic
-- Visual screenshot baselines and comparison hooks
-- LLM-generated test plans and QA bug reports
-- JSON, Excel, and PDF reporting
-- Jira ticket creation with logs and screenshots
+*One of OpenAI or Gemini is required.

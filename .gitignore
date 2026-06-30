@@ -21,6 +21,12 @@ apps/web/.env.production
 # Artifacts (generated screenshots, PDFs, JSONs — too large for git)
 artifacts/
 
+# Local databases and build artifacts
+*.db
+*.db-shm
+*.db-wal
+apps/web/tsconfig.tsbuildinfo
+
 # OS
 .DS_Store
 Thumbs.db
