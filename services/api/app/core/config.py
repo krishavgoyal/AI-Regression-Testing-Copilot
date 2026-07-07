@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     worker_queue: str = "test-runs"
     cors_origins: list[str] = ["http://localhost:3000"]
     artifact_dir: Path = Path("/app/artifacts")
+    run_worker_in_api: bool = False
+    worker_command: str = "python -m app.main"
 
     @field_validator("cors_origins", mode="before")
     @classmethod

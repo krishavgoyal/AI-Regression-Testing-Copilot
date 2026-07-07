@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api import auth, runs
 from app.core.config import get_settings
 from app.db.session import init_db
+from app.services.embedded_worker import embedded_worker
 
 settings = get_settings()
 app = FastAPI(title=settings.app_name, version="1.0.0")
@@ -22,6 +23,12 @@ app.include_router(runs.router)
 @app.on_event("startup")
 async def startup() -> None:
     await init_db()
+    await embedded_worker.start()
+
+
+@app.on_event("shutdown")
+async def shutdown() -> None:
+    await embedded_worker.stop()
 
 
 @app.get("/health")
