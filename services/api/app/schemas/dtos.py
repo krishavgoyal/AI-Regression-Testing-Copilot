@@ -19,6 +19,16 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
 
 
+class UserRead(BaseModel):
+    id: UUID
+    email: EmailStr
+    full_name: str | None = None
+    is_active: bool
+
+    class Config:
+        from_attributes = True
+
+
 class AuthConfig(BaseModel):
     test_email: EmailStr | None = None
     test_username: str | None = None

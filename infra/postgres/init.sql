@@ -46,6 +46,7 @@ create table if not exists reports (
   test_run_id uuid not null references test_runs(id) on delete cascade,
   report_type varchar(16) not null,
   path varchar(2048) not null,
+  content bytea,
   created_at timestamptz not null default now()
 );
 
@@ -54,6 +55,7 @@ create table if not exists screenshots (
   test_run_id uuid not null references test_runs(id) on delete cascade,
   url varchar(2048) not null,
   path varchar(2048) not null,
+  content bytea,
   diff_score integer,
   created_at timestamptz not null default now()
 );

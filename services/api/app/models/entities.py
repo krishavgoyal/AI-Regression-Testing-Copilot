@@ -1,7 +1,7 @@
 import enum
 import uuid
 from datetime import datetime
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, JSON, String, Text, func
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, JSON, LargeBinary, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
@@ -82,6 +82,7 @@ class Report(Base):
     test_run_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("test_runs.id"))
     report_type: Mapped[str] = mapped_column(String(16))
     path: Mapped[str] = mapped_column(String(2048))
+    content: Mapped[bytes | None] = mapped_column(LargeBinary)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     test_run: Mapped[TestRun] = relationship(back_populates="reports")
@@ -94,6 +95,7 @@ class Screenshot(Base):
     test_run_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("test_runs.id"))
     url: Mapped[str] = mapped_column(String(2048))
     path: Mapped[str] = mapped_column(String(2048))
+    content: Mapped[bytes | None] = mapped_column(LargeBinary)
     diff_score: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

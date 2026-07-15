@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 import json
+from pathlib import Path
+import uuid
 from sqlalchemy import create_engine, text
 from app.config import get_settings
 
@@ -26,8 +28,8 @@ class Repository:
         with self.engine.begin() as conn:
             for node in sitemap:
                 conn.execute(
-                    text("insert into site_maps (id, test_run_id, url, parent_url, depth, metadata_json) values (gen_random_uuid(), :run_id, :url, :parent_url, :depth, cast(:metadata as jsonb))"),
-                    {"run_id": run_id, "url": node["url"], "parent_url": node.get("parent_url"), "depth": node["depth"], "metadata": json.dumps(node.get("metadata", {}))},
+                    text("insert into site_maps (id, test_run_id, url, parent_url, depth, metadata_json) values (:id, :run_id, :url, :parent_url, :depth, cast(:metadata as jsonb))"),
+                    {"id": str(uuid.uuid4()), "run_id": run_id, "url": node["url"], "parent_url": node.get("parent_url"), "depth": node["depth"], "metadata": json.dumps(node.get("metadata", {}))},
                 )
 
     def save_bugs(self, run_id: str, bugs: list) -> None:
@@ -36,9 +38,10 @@ class Repository:
                 conn.execute(
                     text("""
                         insert into bugs (id, test_run_id, severity, title, description, expected_behavior, actual_behavior, steps_to_reproduce, recommendation, evidence, jira_key)
-                        values (gen_random_uuid(), :run_id, :severity, :title, :description, :expected, :actual, cast(:steps as jsonb), :recommendation, cast(:evidence as jsonb), :jira_key)
+                        values (:id, :run_id, :severity, :title, :description, :expected, :actual, cast(:steps as jsonb), :recommendation, cast(:evidence as jsonb), :jira_key)
                     """),
                     {
+                        "id": str(uuid.uuid4()),
                         "run_id": run_id,
                         "severity": bug.severity.value,
                         "title": bug.title,
@@ -56,8 +59,8 @@ class Repository:
         with self.engine.begin() as conn:
             for report_type, path in reports.items():
                 conn.execute(
-                    text("insert into reports (id, test_run_id, report_type, path) values (gen_random_uuid(), :run_id, :type, :path)"),
-                    {"run_id": run_id, "type": report_type, "path": path},
+                    text("insert into reports (id, test_run_id, report_type, path, content) values (:id, :run_id, :type, :path, :content)"),
+                    {"id": str(uuid.uuid4()), "run_id": run_id, "type": report_type, "path": path, "content": self._read_artifact(path)},
                 )
 
     def save_screenshots(self, run_id: str, inventories: list) -> None:
@@ -66,6 +69,17 @@ class Repository:
                 if not item.screenshot_path:
                     continue
                 conn.execute(
-                    text("insert into screenshots (id, test_run_id, url, path, diff_score) values (gen_random_uuid(), :run_id, :url, :path, :diff_score)"),
-                    {"run_id": run_id, "url": item.url, "path": item.screenshot_path, "diff_score": None},
+                    text("insert into screenshots (id, test_run_id, url, path, content, diff_score) values (:id, :run_id, :url, :path, :content, :diff_score)"),
+                    {"id": str(uuid.uuid4()), "run_id": run_id, "url": item.url, "path": item.screenshot_path, "content": self._read_artifact(item.screenshot_path), "diff_score": None},
                 )
+
+    def _read_artifact(self, raw_path: str | None) -> bytes | None:
+        if not raw_path:
+            return None
+        try:
+            path = Path(raw_path)
+            if path.exists() and path.is_file():
+                return path.read_bytes()
+        except OSError:
+            return None
+        return None

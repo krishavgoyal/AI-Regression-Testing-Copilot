@@ -1,10 +1,12 @@
 from functools import lru_cache
 from pathlib import Path
+from pydantic import model_validator
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    sync_database_url: str
+    sync_database_url: str | None = None
+    database_url: str | None = None
     redis_url: str = "redis://redis:6379/0"
     worker_queue: str = "test-runs"
     openai_api_key: str | None = None
@@ -18,6 +20,19 @@ class Settings(BaseSettings):
     artifact_dir: Path = Path("/app/artifacts")
     max_pages: int = 80
     max_depth: int = 4
+
+    @model_validator(mode="after")
+    def normalize_sync_database_url(self) -> "Settings":
+        if not self.sync_database_url and self.database_url:
+            self.sync_database_url = self.database_url
+        if isinstance(self.sync_database_url, str):
+            if self.sync_database_url.startswith("postgres://"):
+                self.sync_database_url = "postgresql+psycopg://" + self.sync_database_url.removeprefix("postgres://")
+            elif self.sync_database_url.startswith("postgresql://"):
+                self.sync_database_url = "postgresql+psycopg://" + self.sync_database_url.removeprefix("postgresql://")
+        if not self.sync_database_url:
+            raise ValueError("SYNC_DATABASE_URL or DATABASE_URL is required")
+        return self
 
     class Config:
         env_file = ".env"

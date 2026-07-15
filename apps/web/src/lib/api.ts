@@ -45,6 +45,16 @@ export type ReportView = {
   recommendations: string[];
 };
 
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
 export function apiUrl(path: string) {
@@ -63,7 +73,7 @@ export async function api<T>(path: string, init: RequestInit = {}, token?: strin
   });
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(body || response.statusText);
+    throw new ApiError(response.status, body || response.statusText);
   }
   return response.json() as Promise<T>;
 }
@@ -71,7 +81,7 @@ export async function api<T>(path: string, init: RequestInit = {}, token?: strin
 /** Download an authenticated file (e.g. a PDF report) to the user's machine. */
 export async function downloadBlob(path: string, token: string, filename: string): Promise<void> {
   const response = await fetch(apiUrl(path), { headers: { Authorization: `Bearer ${token}` } });
-  if (!response.ok) throw new Error((await response.text()) || "Download failed");
+  if (!response.ok) throw new ApiError(response.status, (await response.text()) || "Download failed");
   const blob = await response.blob();
   const href = URL.createObjectURL(blob);
   const link = Object.assign(document.createElement("a"), { href, download: filename });
@@ -82,6 +92,6 @@ export async function downloadBlob(path: string, token: string, filename: string
 /** Open an authenticated file (e.g. a screenshot) in a new browser tab. */
 export async function openBlob(path: string, token: string): Promise<void> {
   const response = await fetch(apiUrl(path), { headers: { Authorization: `Bearer ${token}` } });
-  if (!response.ok) throw new Error((await response.text()) || "Could not open file");
+  if (!response.ok) throw new ApiError(response.status, (await response.text()) || "Could not open file");
   window.open(URL.createObjectURL(await response.blob()), "_blank");
 }

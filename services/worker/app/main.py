@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 from redis.asyncio import Redis
 from app.config import get_settings
 from app.engine.browser_crawler import BrowserCrawler
@@ -10,6 +11,8 @@ from app.engine.planner import AIBugAnalyzer, AITestPlanner
 from app.integrations.jira import JiraClient
 from app.reporting.reports import ReportGenerator
 from app.repository import Repository
+
+logger = logging.getLogger(__name__)
 
 
 async def run_once(run_id: str) -> None:
@@ -63,7 +66,11 @@ async def worker_loop() -> None:
         try:
             await run_once(message["run_id"])
         except Exception:
-            Repository().mark(message["run_id"], "failed")
+            logger.exception("Test run failed", extra={"run_id": message.get("run_id")})
+            try:
+                Repository().mark(message["run_id"], "failed")
+            except Exception:
+                logger.exception("Could not mark failed test run", extra={"run_id": message.get("run_id")})
 
 
 if __name__ == "__main__":

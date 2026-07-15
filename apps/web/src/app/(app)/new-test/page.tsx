@@ -8,7 +8,7 @@ import {
   PlayIcon,
   AdjustmentsHorizontalIcon,
 } from "@heroicons/react/24/outline";
-import { api, type TestRun } from "@/lib/api";
+import { ApiError, api, type TestRun } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { PageTitle } from "@/components/page-title";
 
@@ -17,7 +17,7 @@ function splitLines(value: string) {
 }
 
 export default function NewTestPage() {
-  const { token } = useAuth();
+  const { token, logout } = useAuth();
   const router = useRouter();
 
   const [targetUrl, setTargetUrl]               = useState("");
@@ -64,6 +64,11 @@ export default function NewTestPage() {
       );
       router.push(`/runs/${run.id}`);
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        logout();
+        router.replace("/login");
+        return;
+      }
       setError(err instanceof Error ? err.message : String(err));
       setLoading(false);
     }

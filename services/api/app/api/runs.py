@@ -1,7 +1,8 @@
+import json
 from pathlib import Path
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import current_user
@@ -87,9 +88,9 @@ async def view_report(run_id: UUID, db: AsyncSession = Depends(get_db), user: Us
         raise HTTPException(status_code=404, detail="JSON report not found")
     path = _safe_artifact_path(json_report.path)
     if not path.exists():
-        raise HTTPException(status_code=404, detail="JSON report file not found")
-    import json
-
+        if not json_report.content:
+            raise HTTPException(status_code=404, detail="JSON report file not found")
+        return json.loads(json_report.content.decode("utf-8"))
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -100,10 +101,17 @@ async def download_report(run_id: UUID, report_id: UUID, db: AsyncSession = Depe
     if not run or run.user_id != user.id or not report or report.test_run_id != run_id:
         raise HTTPException(status_code=404, detail="Report not found")
     path = _safe_artifact_path(report.path)
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="Report file not found")
     media_types = {"pdf": "application/pdf", "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "json": "application/json"}
-    return FileResponse(path, media_type=media_types.get(report.report_type, "application/octet-stream"), filename=path.name)
+    media_type = media_types.get(report.report_type, "application/octet-stream")
+    if path.exists():
+        return FileResponse(path, media_type=media_type, filename=path.name)
+    if not report.content:
+        raise HTTPException(status_code=404, detail="Report file not found")
+    return Response(
+        content=report.content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{path.name}"'},
+    )
 
 
 @router.delete("/{run_id}/reports/{report_id}")
@@ -136,9 +144,15 @@ async def download_screenshot(run_id: UUID, screenshot_id: UUID, db: AsyncSessio
     if not run or run.user_id != user.id or not screenshot or screenshot.test_run_id != run_id:
         raise HTTPException(status_code=404, detail="Screenshot not found")
     path = _safe_artifact_path(screenshot.path)
-    if not path.exists():
+    if path.exists():
+        return FileResponse(path, media_type="image/png", filename=path.name)
+    if not screenshot.content:
         raise HTTPException(status_code=404, detail="Screenshot file not found")
-    return FileResponse(path, media_type="image/png", filename=path.name)
+    return Response(
+        content=screenshot.content,
+        media_type="image/png",
+        headers={"Content-Disposition": f'inline; filename="{path.name}"'},
+    )
 
 
 @router.get("/{run_id}/site-map")

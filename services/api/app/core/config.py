@@ -12,10 +12,20 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 1440
     worker_queue: str = "test-runs"
-    cors_origins: list[str] = ["http://localhost:3000"]
+    cors_origins: list[str] | str = ["http://localhost:3000"]
     artifact_dir: Path = Path("/app/artifacts")
     run_worker_in_api: bool = False
     worker_command: str = "python -m app.main"
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_async_database_url(cls, v: object) -> object:
+        if isinstance(v, str):
+            if v.startswith("postgres://"):
+                return "postgresql+asyncpg://" + v.removeprefix("postgres://")
+            if v.startswith("postgresql://"):
+                return "postgresql+asyncpg://" + v.removeprefix("postgresql://")
+        return v
 
     @field_validator("cors_origins", mode="before")
     @classmethod

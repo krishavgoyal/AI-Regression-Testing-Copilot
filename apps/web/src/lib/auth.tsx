@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 
 type AuthState = {
   token: string | null;
@@ -33,9 +33,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const storedToken = localStorage.getItem(TOKEN_KEY);
     const storedEmail = localStorage.getItem(EMAIL_KEY);
-    if (storedToken) setToken(storedToken);
-    if (storedEmail) setEmail(storedEmail);
-    setReady(true);
+
+    async function hydrate() {
+      if (!storedToken) {
+        if (storedEmail) setEmail(storedEmail);
+        setReady(true);
+        return;
+      }
+
+      try {
+        await api("/auth/me", {}, storedToken);
+        setToken(storedToken);
+        if (storedEmail) setEmail(storedEmail);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          localStorage.removeItem(TOKEN_KEY);
+          localStorage.removeItem(EMAIL_KEY);
+        } else {
+          setToken(storedToken);
+          if (storedEmail) setEmail(storedEmail);
+        }
+      } finally {
+        setReady(true);
+      }
+    }
+
+    void hydrate();
   }, []);
 
   const persist = useCallback((accessToken: string, nextEmail: string) => {

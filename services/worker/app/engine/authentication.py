@@ -447,7 +447,10 @@ def _score_success(before: dict, after: dict) -> dict:
 
     strong = any(signal in signals for signal in ["Logout option appeared", "Profile or account area appeared", "Authenticated page content appeared"])
     session_created = any(signal in signals for signal in ["Session cookie was created", "Browser session storage was created"])
-    authenticated = strong or (session_created and len(signals) >= 2) or len(signals) >= 3
+    login_form_disappeared = "Login form disappeared" in signals
+    url_changed = "URL changed after sign in" in signals
+    credentials_accepted = login_form_disappeared and (url_changed or session_created)
+    authenticated = strong or session_created or credentials_accepted or len(signals) >= 3
     return {"authenticated": authenticated, "signals": signals}
 
 
